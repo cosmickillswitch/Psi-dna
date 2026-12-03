@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#131318">
+<title>Psi Phi · Side by side</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{--bg:#131318;--bar:#1c1c23;--panel:#24242d;--ink:#ededf3;--muted:#9b9bab;--rule:#2e2e39;--accent:#e0a458}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.3 -apple-system,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit}
+#bar{position:fixed;left:0;right:0;top:0;height:calc(40px + env(safe-area-inset-top));padding:env(safe-area-inset-top) max(8px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left));display:flex;align-items:center;gap:6px;background:var(--bar);border-bottom:1px solid var(--rule);z-index:5}
+.tb{display:inline-grid;place-items:center;min-width:32px;height:30px;padding:0 8px;border-radius:8px;border:1px solid transparent;background:transparent;cursor:pointer;white-space:nowrap;text-decoration:none;color:inherit}
+.tb:hover{background:var(--panel)}
+.tb svg{width:18px;height:18px}
+.side{display:flex;align-items:center;gap:4px;min-width:0;flex:1}
+.side.b{justify-content:flex-end}
+.name{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-width:0;height:30px;padding:0 10px;border-radius:8px;border:1px solid var(--rule);background:var(--panel);cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.name i{font-style:normal;width:20px;height:20px;border-radius:6px;display:inline-grid;place-items:center;color:#111;font-size:12px;flex:none}
+.name.on{border-color:var(--accent)}
+#panes{position:fixed;left:0;right:0;bottom:0;top:calc(40px + env(safe-area-inset-top));display:flex}
+#panes.stack{flex-direction:column}
+.pane{position:relative;min-width:0;min-height:0;flex:1 1 0;display:flex}
+.pane iframe{flex:1;border:none;width:100%;height:100%;background:#111}
+.pane.focus::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 2px rgba(224,164,88,.55)}
+.div{flex:none;width:10px;background:#0c0c10;cursor:col-resize;touch-action:none;position:relative}
+.div::after{content:"";position:absolute;left:4px;top:50%;width:2px;height:44px;margin-top:-22px;border-radius:1px;background:#555}
+#panes.stack .div{width:auto;height:10px;cursor:row-resize}
+#panes.stack .div::after{left:50%;top:4px;width:44px;height:2px;margin:0 0 0 -22px}
+.shield{position:fixed;inset:0;z-index:9;display:none}
+.menu{position:fixed;z-index:20;min-width:240px;max-width:min(340px,94vw);max-height:70vh;overflow:auto;background:#2b2b33;border:1px solid var(--rule);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.5);padding:5px}
+.menu h5{margin:8px 10px 4px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.menu button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:none;background:transparent;padding:8px 10px;border-radius:8px;cursor:pointer}
+.menu button:hover{background:#34343e}
+.menu .ic{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;flex:none;font-size:14px;color:#111}
+.menu hr{border:none;border-top:1px solid var(--rule);margin:4px 6px}
+@media (max-width:620px){.hide-sm{display:none}.name span{max-width:90px;overflow:hidden;text-overflow:ellipsis}}
+</style>
+</head>
+<body>
+<div id="bar" role="toolbar" aria-label="Side by side">
+  <a class="tb" href="home.html" title="Home" aria-label="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg></a>
+  <div class="side a"><button class="name" id="nameA" type="button" aria-label="Left app"></button><button class="tb" id="fullA" type="button" title="Just this one, full screen" aria-label="Just this one">⤢</button></div>
+  <button class="tb" id="swap" type="button" title="Swap sides" aria-label="Swap sides">⇄</button>
+  <button class="tb hide-sm" id="orient" type="button" title="Side by side or stacked" aria-label="Side by side or stacked">⇅</button>
+  <button class="tb" id="saveDesk" type="button" title="Save this pair as a desk on Home" aria-label="Save as a desk">☆</button>
+  <div class="side b"><button class="tb" id="fullB" type="button" title="Just this one, full screen" aria-label="Just this one">⤢</button><button class="name" id="nameB" type="button" aria-label="Right app"></button></div>
+</div>
+<main id="panes"></main>
+<div class="shield" id="shield"></div>
+<script src="hub.js"></script>
+<script>
+(() => {
+  const $ = s => document.querySelector(s), APPS = PsiHub.APPS;
+  const QS = new URLSearchParams(location.search);
+  const S = { a: QS.get('a') || 'shelf.html', b: QS.get('b') || 'notes.html', ratio: +(localStorage.getItem('split.ratio') || 0.5), stack: localStorage.getItem('split.stack') === '1' || innerWidth < innerHeight * 0.8 };
+  if (QS.get('stack')) S.stack = QS.get('stack') === '1';
+  const appOf = url => APPS.find(a => a.file === String(url).split('?')[0].split('#')[0]) || { id: '', name: url, short: url, icon: '?', colour: '#888' };
+  const panes = $('#panes'), frames = {};
+  function remember() { const u = new URL(location.href); u.searchParams.set('a', S.a); u.searchParams.set('b', S.b); u.searchParams.set('stack', S.stack ? '1' : '0'); history.replaceState(null, '', u.pathname + u.search); }
+  // the URL each frame is on now (apps that change their own URL, like opening a book, are followed)
+  function nowUrl(side) { try { const l = frames[side].contentWindow.location; const f = l.pathname.split('/').pop(); if (f && f !== 'blank') { const u = new URL(l.href); u.searchParams.delete('inbox'); u.searchParams.delete('new'); return f + u.search; } } catch (e) { } return S[side]; }
+  function build() {
+    panes.textContent = ''; panes.className = S.stack ? 'stack' : '';
+    for (const side of ['a', 'b']) {
+      const p = document.createElement('div'); p.className = 'pane'; p.dataset.side = side;
+      const f = document.createElement('iframe'); f.src = S[side]; f.title = appOf(S[side]).name; f.allow = 'camera; microphone; fullscreen; clipboard-read; clipboard-write; gamepad; autoplay';
+      p.append(f); frames[side] = f; panes.append(p);
+      if (side === 'a') { const d = document.createElement('div'); d.className = 'div'; d.setAttribute('role', 'separator'); d.setAttribute('aria-label', 'Resize'); panes.append(d); divider(d); }
+      f.addEventListener('load', () => { f.contentWindow.addEventListener && f.contentWindow.addEventListener('pointerdown', () => focus(side), true); });
+    }
+    size(); names(); remember();
+  }
+  function size() { const [A, B] = panes.querySelectorAll('.pane'); A.style.flex = S.ratio + ' 1 0'; B.style.flex = (1 - S.ratio) + ' 1 0'; }
+  function names() {
+    for (const side of ['a', 'b']) { const app = appOf(S[side]), el = $('#name' + side.toUpperCase()); el.innerHTML = `<i style="background:${app.colour}">${app.icon}</i><span></span><span aria-hidden="true">▾</span>`; el.querySelector('span').textContent = app.short; }
+  }
+  let focused = 'a';
+  function focus(side) { focused = side; panes.querySelectorAll('.pane').forEach(p => p.classList.toggle('focus', p.dataset.side === side)); }
+  function divider(d) {
+    d.addEventListener('pointerdown', e => {
+      e.preventDefault(); d.setPointerCapture(e.pointerId); $('#shield').style.display = 'block';
+      const r = panes.getBoundingClientRect();
+      const mv = ev => { S.ratio = Math.max(0.18, Math.min(0.82, S.stack ? (ev.clientY - r.top) / r.height : (ev.clientX - r.left) / r.width)); size(); };
+      const up = () => { d.removeEventListener('pointermove', mv); d.removeEventListener('pointerup', up); $('#shield').style.display = 'none'; localStorage.setItem('split.ratio', S.ratio); };
+      d.addEventListener('pointermove', mv); d.addEventListener('pointerup', up);
+    });
+    d.addEventListener('dblclick', () => { S.ratio = 0.5; size(); localStorage.setItem('split.ratio', 0.5); });
+  }
+  function menu(anchor, build) {
+    document.querySelectorAll('.menu').forEach(m => m.remove());
+    const m = document.createElement('div'); m.className = 'menu'; m.setAttribute('role', 'menu'); build(m); document.body.append(m);
+    const r = anchor.getBoundingClientRect(), W = m.offsetWidth; m.style.left = Math.max(6, Math.min(innerWidth - W - 6, r.left)) + 'px'; m.style.top = (r.bottom + 6) + 'px';
+    setTimeout(() => { const off = e => { if (!m.contains(e.target)) { m.remove(); removeEventListener('pointerdown', off, true); } }; addEventListener('pointerdown', off, true); }, 0);
+  }
+  function item(m, app, label, fn) { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = `<span class="ic" style="background:${app.colour}">${app.icon}</span><span></span>`; b.lastChild.textContent = label; b.addEventListener('click', () => { document.querySelectorAll('.menu').forEach(x => x.remove()); fn(); }); m.append(b); }
+  function setSide(side, url) { S[side] = url; frames[side].src = url; frames[side].title = appOf(url).name; names(); remember(); }
+  function sideMenu(side) {
+    menu($('#name' + side.toUpperCase()), m => {
+      const h5 = document.createElement('h5'); h5.textContent = 'Show on this side'; m.append(h5);
+      for (const app of APPS) item(m, app, app.name, () => setSide(side, app.file));
+      m.append(document.createElement('hr'));
+      item(m, { colour: '#555', icon: '⤢' }, 'Just this app, full screen', () => full(side));
+      item(m, { colour: '#555', icon: '↻' }, 'Reload this side', () => { frames[side].src = nowUrl(side); });
+    });
+  }
+  function full(side) { location.href = nowUrl(side); }
+  $('#nameA').addEventListener('click', () => sideMenu('a'));
+  $('#nameB').addEventListener('click', () => sideMenu('b'));
+  $('#fullA').addEventListener('click', () => full('a'));
+  $('#fullB').addEventListener('click', () => full('b'));
+  $('#swap').addEventListener('click', () => { const a = nowUrl('a'), b = nowUrl('b'); S.a = b; S.b = a; S.ratio = 1 - S.ratio; build(); });
+  $('#orient').addEventListener('click', () => { S.a = nowUrl('a'); S.b = nowUrl('b'); S.stack = !S.stack; localStorage.setItem('split.stack', S.stack ? '1' : '0'); build(); });
+  // saving this pair (with the books or files open in it) as a desk, shown on Home
+  const DESKS = () => { try { return JSON.parse(localStorage.getItem('psiphi.desks') || '[]'); } catch (e) { return []; } };
+  function deskName() {
+    return new Promise(res => {
+      const d = document.createElement('dialog'); d.style.cssText = 'background:#26262d;color:var(--ink);border:1px solid var(--rule);border-radius:16px;padding:18px;width:min(420px,92vw)';
+      const def = appOf(S.a).short + ' + ' + appOf(S.b).short;
+      d.innerHTML = '<div style="font-weight:700;font-size:17px">Save as a desk</div><p style="color:var(--muted);margin:6px 0 10px;font-size:13.5px">It appears on Home. Tap it to open these two side by side, just as they are now.</p><input type="text" style="width:100%;box-sizing:border-box;background:var(--panel);color:inherit;border:1px solid var(--rule);border-radius:10px;padding:10px 12px;font:inherit"><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><button class="tb" type="button" data-x>Cancel</button><button class="tb" type="button" data-ok style="background:var(--accent);color:#1b1306;font-weight:600">Save</button></div>';
+      const inp = d.querySelector('input'); inp.value = def;
+      const done = v => { d.close(); d.remove(); res(v); };
+      d.querySelector('[data-x]').onclick = () => done(null); d.querySelector('[data-ok]').onclick = () => done(inp.value.trim() || def);
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') done(inp.value.trim() || def); });
+      document.body.append(d); d.showModal(); inp.select();
+    });
+  }
+  $('#saveDesk').addEventListener('click', async () => {
+    const name = await deskName(); if (!name) return;
+    const list = DESKS(); list.unshift({ id: 'd' + Date.now().toString(36), name: name.slice(0, 50), a: nowUrl('a'), b: nowUrl('b'), stack: S.stack, ratio: S.ratio, at: Date.now() });
+    localStorage.setItem('psiphi.desks', JSON.stringify(list.slice(0, 24)));
+    const t = document.createElement('div'); t.textContent = '☆ Saved “' + name + '” to Home'; t.style.cssText = 'position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:#33333d;padding:10px 16px;border-radius:12px;z-index:30'; document.body.append(t); setTimeout(() => t.remove(), 2200);
+  });
+  if (QS.get('ratio')) S.ratio = Math.max(0.18, Math.min(0.82, +QS.get('ratio') || 0.5));
+  // "Send to" from one side opens the item on the other side (or reloads that app with it)
+  addEventListener('message', e => {
+    const d = e.data || {}; if (d.type !== 'hub-send') return;
+    const from = frames.a.contentWindow === e.source ? 'a' : frames.b.contentWindow === e.source ? 'b' : null; if (!from) return;
+    const app = PsiHub.byId(d.to); if (!app) return;
+    const other = from === 'a' ? 'b' : 'a';
+    S[from] = nowUrl(from);
+    setSide(other, app.file + '?inbox=' + encodeURIComponent(d.id));
+    focus(other);
+  });
+  // a link tapped on one side (a quote's source) opens on the other side, or turns that side to it if it's already that app
+  addEventListener('message', e => {
+    const d = e.data || {}; if (d.type !== 'hub-open' || !d.url) return;
+    const from = frames.a.contentWindow === e.source ? 'a' : frames.b.contentWindow === e.source ? 'b' : null; if (!from) return;
+    const other = from === 'a' ? 'b' : 'a', file = String(d.url).split('?')[0];
+    if (nowUrl(other).split('?')[0] === file) { try { frames[other].contentWindow.postMessage({ type: 'hub-goto', url: d.url }, '*'); } catch (er) { } S[other] = d.url; remember(); }
+    else { S[from] = nowUrl(from); setSide(other, d.url); }
+    focus(other);
+  });
+  build(); focus('a');
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#101418">
+<title>Cella · 3D cells</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{--bg:#101418;--bar:#171d23;--panel:#1d252c;--panel2:#26313a;--ink:#e9eef2;--muted:#93a1ad;--rule:#2c3740;--accent:#6fd3a8;--warn:#f0ac5f}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.35 -apple-system,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+button,input,select,textarea{font:inherit;color:inherit}
+#top{position:fixed;left:0;right:0;top:0;height:calc(48px + env(safe-area-inset-top));padding:env(safe-area-inset-top) max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left));display:flex;align-items:center;gap:6px;background:var(--bar);border-bottom:1px solid var(--rule);z-index:20}
+.brand{display:flex;align-items:center;gap:7px;font-weight:700;letter-spacing:.02em;margin-right:4px}
+.brand i{font-style:normal;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:var(--accent);color:#06281b;font-size:15px}
+.btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 11px;border-radius:9px;border:1px solid var(--rule);background:var(--panel);cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--panel2)}.btn.on{border-color:var(--accent);color:var(--accent)}.btn.primary{background:var(--accent);color:#06281b;border-color:transparent;font-weight:600}
+.btn.ic{width:34px;padding:0;justify-content:center}
+.btn[disabled]{opacity:.4;pointer-events:none}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:10px;overflow:hidden}.seg button{border:none;background:var(--panel);height:32px;padding:0 12px;cursor:pointer}.seg button.on{background:var(--accent);color:#06281b;font-weight:600}
+.grow{flex:1}
+#name{max-width:230px;overflow:hidden;text-overflow:ellipsis}
+main{position:fixed;left:0;right:0;bottom:0;top:calc(48px + env(safe-area-inset-top));display:flex}
+aside{width:250px;flex:none;background:var(--panel);border-right:1px solid var(--rule);display:flex;flex-direction:column;min-height:0;z-index:5}
+aside.right{width:290px;border-right:none;border-left:1px solid var(--rule)}
+aside.hide{display:none}
+.ah{display:flex;align-items:center;gap:6px;padding:10px 10px 6px}.ah b{flex:1;font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+.scroll{overflow:auto;flex:1;min-height:0;padding:0 6px 12px}
+.row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;cursor:pointer}
+.row:hover{background:var(--panel2)}.row.sel{background:#22443a;outline:1px solid #3f8a6c}
+.row .dot{width:12px;height:12px;border-radius:4px;flex:none}
+.row .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .ct{color:var(--muted);font-size:12px}
+.row .eye{border:none;background:transparent;color:var(--muted);cursor:pointer;width:24px;height:24px;border-radius:6px}
+.row.off .nm{opacity:.45}
+.cat{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);padding:10px 8px 4px}
+#stage{position:relative;flex:1;min-width:0;background:#0b0f12;touch-action:none}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#labels svg{position:absolute;inset:0;width:100%;height:100%}
+.lab{position:absolute;transform:translate(-50%,-50%);padding:3px 8px;border-radius:7px;background:rgba(16,20,24,.82);border:1px solid rgba(255,255,255,.18);font-size:12.5px;white-space:nowrap;pointer-events:auto;cursor:pointer}
+.mol .lab{background:rgba(255,253,248,.9);color:#2b2620;border-color:rgba(0,0,0,.15)}
+#cutbar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:none;align-items:center;gap:10px;padding:8px 14px;border-radius:14px;background:rgba(23,29,35,.92);border:1px solid var(--rule)}
+#cutbar.on{display:flex}#cutbar input[type=range]{width:min(320px,40vw)}
+#status{position:absolute;left:12px;bottom:12px;color:var(--muted);font-size:12.5px;pointer-events:none;text-shadow:0 1px 2px #000}
+.mol #status{color:#6b5f52;text-shadow:none}
+#busy{position:absolute;inset:0;display:none;place-items:center;background:rgba(0,0,0,.25)}#busy.on{display:grid}#busy div{padding:12px 18px;border-radius:12px;background:var(--panel);border:1px solid var(--rule)}
+#insp .f{display:block;padding:6px 10px}
+#insp .f>span{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+#insp input[type=text],#insp select,#insp textarea{width:100%;background:var(--panel2);border:1px solid var(--rule);border-radius:8px;padding:7px 9px;-webkit-user-select:text;user-select:text}
+#insp input[type=range]{width:100%}
+.rng{display:flex;align-items:center;gap:8px}.rng input{flex:1}.rng output{width:48px;text-align:right;font-variant-numeric:tabular-nums;font-size:12.5px;color:var(--muted)}
+.xyz{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.xyz label{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--muted)}.xyz input{width:100%;background:var(--panel2);border:1px solid var(--rule);border-radius:7px;padding:5px 6px;color:var(--ink)}
+.cols{display:flex;flex-wrap:wrap;gap:6px}.cols button{width:26px;height:26px;border-radius:7px;border:2px solid transparent;cursor:pointer}.cols button.on{border-color:#fff}
+.acts{display:flex;flex-wrap:wrap;gap:6px;padding:10px}
+.hint{padding:8px 12px;color:var(--muted);font-size:12.5px}
+.chk{display:flex;align-items:center;gap:8px;padding:6px 10px;cursor:pointer}
+.menu{position:fixed;z-index:60;min-width:240px;max-width:min(360px,94vw);max-height:76vh;overflow:auto;background:#222b33;border:1px solid var(--rule);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.5);padding:5px}
+.menu h5{margin:8px 10px 4px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.menu button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:none;background:transparent;padding:8px 10px;border-radius:8px;cursor:pointer}
+.menu button:hover{background:#2c3740}.menu button .i{width:24px;text-align:center;flex:none}.menu button small{display:block;color:var(--muted);font-size:12px}
+.menu hr{border:none;border-top:1px solid var(--rule);margin:4px 6px}
+dialog{background:#1b2228;color:var(--ink);border:1px solid var(--rule);border-radius:16px;padding:0;max-width:96vw}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+.dlg{padding:16px 18px}.dlg h2{margin:0 0 10px;font-size:18px}.dlg .acts{justify-content:flex-end;padding:12px 0 0}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#2a343d;border:1px solid var(--rule);padding:9px 16px;border-radius:12px;z-index:90;display:none;max-width:90vw}
+.tpl{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.tpl button{border:1px solid var(--rule);background:var(--panel);border-radius:12px;padding:14px 10px;cursor:pointer;text-align:center}.tpl button:hover{border-color:var(--accent)}.tpl button span{display:block;font-size:30px;margin-bottom:6px}
+.mine{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:8px}
+.mine .card{border:1px solid var(--rule);border-radius:12px;overflow:hidden;cursor:pointer;background:var(--panel)}.mine .card img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:#0b0f12}.mine .card div{padding:6px 8px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#diag .wrap{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+#diag .pv{flex:1;min-width:300px;background:#fff;border-radius:10px;overflow:hidden}#diag .pv svg{display:block;width:100%;height:auto}
+#insp textarea.seq{font:13px/1.35 ui-monospace,Menlo,monospace;letter-spacing:.06em;min-height:76px;resize:vertical;word-break:break-all}
+.dnatag{position:absolute;transform:translate(-50%,-50%);font:600 12px/1 -apple-system,system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 5px;border-radius:5px;pointer-events:none}
+#diag .opts{width:240px;max-height:68vh;overflow:auto}
+#diag .f{display:block;padding:4px 0}#diag .f>span{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+dialog input[type=text],dialog select,#cutbar select{width:100%;background:var(--panel2);border:1px solid var(--rule);border-radius:8px;padding:7px 9px;color:var(--ink);-webkit-user-select:text;user-select:text}#cutbar select{width:auto}
+dialog input[type=range]{width:100%}
+@media (max-width:900px){aside{width:210px}aside.right{width:250px}}
+@media (max-width:700px){aside{position:absolute;top:0;bottom:0;box-shadow:0 0 30px rgba(0,0,0,.5)}aside.right{right:0}.hide-sm{display:none}}
+</style>
+</head>
+<body>
+<header id="top">
+  <div class="brand"><i>◍</i><span class="hide-sm">Cella</span></div>
+  <button class="btn" id="cellsBtn" title="Your cells and templates">☰ <span id="name">Cell</span></button>
+  <button class="btn ic" id="undoBtn" title="Undo" aria-label="Undo">↶</button><button class="btn ic" id="redoBtn" title="Redo" aria-label="Redo">↷</button>
+  <span class="grow"></span>
+  <div class="seg" role="tablist"><button id="vCell" class="on" role="tab">Cell</button><button id="vMol" role="tab">Molecules</button><button id="vDna" role="tab">DNA</button></div>
+  <button class="btn" id="cutBtn" title="Cut away to see inside">✂ <span class="hide-sm">Cut</span></button>
+  <button class="btn on" id="labBtn" title="Show labels">🏷 <span class="hide-sm">Labels</span></button>
+  <button class="btn primary" id="diagBtn" title="Make a labelled 2D diagram">⬚ Diagram</button>
+</header>
+<main>
+  <aside id="left">
+    <div class="ah"><b>Parts</b><button class="btn" id="addBtn">＋ Add</button><button class="btn ic" id="leftClose" title="Hide" aria-label="Hide parts">‹</button></div>
+    <div class="scroll" id="outline"></div>
+  </aside>
+  <div id="stage">
+    <canvas id="gl"></canvas>
+    <div id="labels"></div>
+    <div id="cutbar"><span>Cut</span><input type="range" id="cutPos" min="-1" max="1" step="0.01" value="0"><select id="cutAxis"><option value="z">front–back</option><option value="x">left–right</option><option value="y">top–bottom</option></select></div>
+    <div id="status"></div>
+    <div id="busy"><div id="busyMsg">Working…</div></div>
+    <button class="btn ic" id="leftOpen" title="Parts" aria-label="Show parts" style="position:absolute;left:10px;top:10px;display:none">☰</button>
+  </div>
+  <aside class="right" id="right">
+    <div class="ah"><b id="inspTitle">Selected</b><button class="btn ic" id="rightClose" title="Hide" aria-label="Hide settings">›</button></div>
+    <div class="scroll" id="insp"></div>
+  </aside>
+</main>
+<div id="toast" role="status"></div>
+<script src="hub.js"></script>
+<script src="dna.js"></script>
+<script src="cella-gl.js"></script>
+<script src="cella-parts.js"></script>
+<script src="cella-mol.js"></script>
+<script src="cella-diagram.js"></script>
+<script src="cella.js"></script>
+<script>if('serviceWorker' in navigator){addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});});}</script>
+</body>
+</html>
